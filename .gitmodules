@@ -1,0 +1,3 @@
+[submodule "LoopCTR"]
+	path = LoopCTR
+	url = https://github.com/TangJiakai/LoopCTR.git

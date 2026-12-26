@@ -1,0 +1,79 @@
+{
+  "pairs": 37018914409,
+  "oracle": 0.8772631322787962,
+  "reverse_oracle": 0.8522635264482425,
+  "span": 0.024999605830553606,
+  "gap": 0.01165878570158907,
+  "changeable_pair_mass": 925458268.5,
+  "fixed": [
+    {
+      "auc": 0.8642830945015895,
+      "recovery": -0.11332673139686701,
+      "weighted_correct_on_changeable": 0.4807903026477738
+    },
+    {
+      "auc": 0.8653818254786954,
+      "recovery": -0.019086129911573952,
+      "weighted_correct_on_changeable": 0.5247402346808244
+    },
+    {
+      "auc": 0.8656043465772071,
+      "recovery": 0.0,
+      "weighted_correct_on_changeable": 0.5336412189611355
+    },
+    {
+      "auc": 0.865601286155209,
+      "recovery": -0.00026249920672524773,
+      "weighted_correct_on_changeable": 0.5335188001510635
+    }
+  ],
+  "targets": {
+    "0.3": {
+      "auc": 0.8691019822876838,
+      "recovery": 0.2999999999999962,
+      "weighted_correct_on_changeable": 0.6735488532727931
+    },
+    "0.4": {
+      "auc": 0.8702678608578427,
+      "recovery": 0.3999999999999981,
+      "weighted_correct_on_changeable": 0.7201847313766804
+    },
+    "0.7": {
+      "auc": 0.8737654965683195,
+      "recovery": 0.7000000000000038,
+      "weighted_correct_on_changeable": 0.8600923656883425
+    }
+  },
+  "policies": {
+    "rich_strict": {
+      "auc": 0.8666237521190083,
+      "recovery": 0.08743668233496228,
+      "weighted_correct_on_changeable": 0.5744180835529509
+    },
+    "rich_backtrack": {
+      "auc": 0.8676181110862461,
+      "recovery": 0.17272506422041314,
+      "weighted_correct_on_changeable": 0.614193069365827
+    },
+    "rich_fullscan": {
+      "auc": 0.8677385904566222,
+      "recovery": 0.18305884798312944,
+      "weighted_correct_on_changeable": 0.6190123201649266
+    },
+    "drift": {
+      "auc": 0.8647722862644791,
+      "recovery": -0.07136766504032832,
+      "weighted_correct_on_changeable": 0.500358281687338
+    }
+  },
+  "free_comparator": {
+    "rich0": {
+      "auc_direct": 0.8795998796789027,
+      "weighted_correct_on_changeable": 0.6568585798960853
+    },
+    "rich2": {
+      "auc_direct": 0.8799722221481527,
+      "weighted_correct_on_changeable": 0.6614024460466529
+    }
+  }
+}

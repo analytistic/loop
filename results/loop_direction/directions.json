@@ -1,0 +1,81 @@
+{
+  "checkpoint": "cc93b2fddf9423e96e065746cef473cf2e8b9de53f056528b4612e487dd1b6f5",
+  "splits": {
+    "validation": {
+      "n": 69384,
+      "up": 17451,
+      "down": 24030,
+      "monotone": 41481,
+      "reversed": 27903,
+      "flat_no_reversal": 0,
+      "patterns": {
+        "---": 24030,
+        "--+": 6062,
+        "-+-": 1620,
+        "-++": 5049,
+        "+--": 7739,
+        "+-+": 1614,
+        "++-": 5819,
+        "+++": 17451
+      },
+      "aligned_1_2": 0.7690822091548484,
+      "aligned_2_3": 0.7821543871786003,
+      "p_continue_given_two_aligned": 0.7773509238784153,
+      "true_bce_improves_given_monotone": 0.496371832887346,
+      "true_bce_worsens_given_monotone": 0.503628167112654
+    },
+    "test": {
+      "n": 384806,
+      "up": 97662,
+      "down": 131080,
+      "monotone": 228742,
+      "reversed": 156063,
+      "flat_no_reversal": 1,
+      "patterns": {
+        "---": 131080,
+        "--+": 32816,
+        "-+-": 8830,
+        "-++": 28515,
+        "0++": 1,
+        "+--": 43643,
+        "+-+": 9819,
+        "++-": 32440,
+        "+++": 97662
+      },
+      "aligned_1_2": 0.7640161535942787,
+      "aligned_2_3": 0.7819550630707421,
+      "p_continue_given_two_aligned": 0.7780393063898394,
+      "true_bce_improves_given_monotone": 0.5017137211356025,
+      "true_bce_worsens_given_monotone": 0.49828627886439747
+    },
+    "fit": {
+      "n": 2539380,
+      "up": 645436,
+      "down": 866148,
+      "monotone": 1511584,
+      "reversed": 1027790,
+      "flat_no_reversal": 6,
+      "patterns": {
+        "---": 866148,
+        "--0": 1,
+        "--+": 223327,
+        "-0+": 2,
+        "-+-": 56792,
+        "-++": 184770,
+        "0--": 1,
+        "0++": 1,
+        "+--": 281012,
+        "+-+": 61593,
+        "+0-": 2,
+        "++-": 220292,
+        "++0": 3,
+        "+++": 645436
+      },
+      "aligned_1_2": 0.7699544770770818,
+      "aligned_2_3": 0.7786814104230166,
+      "p_continue_given_two_aligned": 0.7731068884266474,
+      "true_bce_improves_given_monotone": 0.5037980026250609,
+      "true_bce_worsens_given_monotone": 0.4962019973749391
+    }
+  }
+}

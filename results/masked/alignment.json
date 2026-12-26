@@ -1,0 +1,21 @@
+{
+  "official_class": "src.models.loopctr.LoopCTR",
+  "batch_size": 256,
+  "official_loss": 0.7684065103530884,
+  "local_loss": 0.7684065103530884,
+  "max_parameter_difference": 1.564621925354004e-07,
+  "official_fixed_auc": [
+    0.7908396946564885,
+    0.7557862595419848,
+    0.7208549618320611,
+    0.6918473282442749
+  ],
+  "local_fixed_auc": [
+    0.7908396946564885,
+    0.7557862595419848,
+    0.7208549618320611,
+    0.6918473282442749
+  ],
+  "official_oracle_auc": 0.96006106870229,
+  "local_oracle_auc": 0.96006106870229
+}
