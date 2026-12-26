@@ -184,8 +184,9 @@ def run(device,seed,variant,batches=26,warmup=5,bs=512):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--device',default=accelerator())
+    p.add_argument('--seed',type=int,default=42)
     p.add_argument('--batches',type=int,default=26)
     p.add_argument('--warmup',type=int,default=5)
     p.add_argument('--bs',type=int,default=512)
     arg=p.parse_args()
-    run(arg.device,42,'large',arg.batches,arg.warmup,arg.bs)
+    run(arg.device,arg.seed,'large',arg.batches,arg.warmup,arg.bs)

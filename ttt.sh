@@ -29,8 +29,8 @@ run evaluate "$seed" large
 run disjoint "$seed" large
 run ablate "$seed"
 run budget "$seed"
+run benchmark --seed "$seed"
 if [[ "$seed" == 42 ]]; then
-  run benchmark
   run diagnosis 42 large
   run field
   run support
