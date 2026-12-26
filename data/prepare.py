@@ -86,8 +86,9 @@ def visual(archive, counts, dest):
             return dict(visual_rows=len(keys),missing_visual_ids=size-1-len(keys))
 
 
-def convert(name,limit=0):
-    root=HERE/('smoke' if limit else 'processed')
+def convert(name):
+    limit=0
+    root=HERE/'processed'
     root.mkdir(exist_ok=True)
     dest=root/name
     done=dest/'manifest.json'
@@ -115,17 +116,8 @@ def convert(name,limit=0):
                         batch=[]
                     if n%1000000==0:
                         print(name,split,n,flush=True)
-                    if limit and n>=limit:
-                        # Exhaustion is needed for final Taobao counts. The smoke reader
-                        # supplies only the header and requested records instead.
-                        break
                 if batch:
                     pickle.dump(batch,out,protocol=4)
-            if limit and name=='taobaoads':
-                with archive.open(split+'.csv') as src:
-                    import itertools
-                    data=io.BytesIO(b''.join(itertools.islice(src,n+1)))
-                    for _ in records(data,name,vocab): pass
             print(name,split,n,flush=True)
             vocab[split+'_count']=n
         if name=='kuaivideo':
@@ -141,6 +133,5 @@ def convert(name,limit=0):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name',choices=ZIP.keys())
-    parser.add_argument('--limit',type=int,default=0,help='Small smoke run under data/smoke only')
     args=parser.parse_args()
-    convert(args.name,args.limit)
+    convert(args.name)

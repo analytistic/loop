@@ -22,3 +22,18 @@ bash data/launch.sh --prepare             # 直接从 ZIP 生成三套官方输�
 `--prepare` 无需 `--extract`。脚本流式生成 `data/processed/<数据集>/train.pkl`、`test.pkl`、`vocab.pkl` 和 `manifest.json`。官方训练器还会在首次训练时生成 NumPy 缓存，建议为全部训练预留至少 100 GB 可用空间。中途停止后可重新执行。校验失败的既有 ZIP、与当前脚本不兼容的输出目录不会被静默覆盖。
 
 转换使用公开包原始切分和行序。分类 ID 加 1，0 用于 padding。Amazon 保留前 100 个对齐的商品与类别。TaobaoAds 采用 clk、17 个非序列字段与三个长度 50 的历史字段，customer 映射为 customer_id，price 保持浮点数。KuaiVideo 采用 is_click，正负历史各取前 100 项，按 HDF5 key 映射 64 维物品向量，未匹配的位置为零。第三方原始 pickle 请勿直接加载。
+
+### 转换结果验证
+
+```bash
+python data/check.py --forward amazon  # 检查一个已经处理好的数据集
+python data/check.py --forward         # 依次检查三个数据集
+```
+
+实测在本机将三个 ZIP 全量转换为官方训练器格式。下面的体积不含首次训练生成的 NumPy 缓存。每个训练集和测试集各用官方读取器检查了前 8,192 条，抽取 32 条在 CPU 上做一次四出口前向，均通过有限值和形状检查。参数量含冻结的视觉向量表。
+
+| 数据集 | 训练条数 | 测试条数 | 转换后 | 模型参数量 |
+|---|---:|---:|---:|---:|
+| Amazon | 2,608,764 | 384,806 | 239 MiB | 17,666,281 |
+| TaobaoAds | 21,929,911 | 3,099,515 | 约 14 GiB | 232,334,505 |
+| KuaiVideo | 10,931,092 | 2,730,291 | 约 9.9 GiB | 416,933,865 |
