@@ -21,8 +21,7 @@ def train(seed=42,steps=85,variant='base'):
     f=torch.from_numpy(fit)
     d=torch.from_numpy(dev)
     if variant=='large':
-        assert seed==42
-        s=np.load(AUX/'trainfore.npz')
+        s=np.load(AUX/('trainfore.npz' if seed==42 else f'trainfore{seed}.npz'))
         tr=torch.cat([inn[f],tensors(s['h'],s['z'][:,0])])
         ty=torch.from_numpy(np.concatenate((y[fit],np.diff(s['z'],axis=1))).astype('f'))
     else:

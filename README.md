@@ -33,6 +33,19 @@ CUDA_VISIBLE_DEVICES=0 bash gpu.sh study-amazon
 
 单卡模式与本机研究保持相同划分，在训练文件中留出 32,768 个用户的最长历史组，使用验证 AUC 选择权重。每次更新使用 256 × 8 微批。运行结束后在 `results/amazon_masked_seed42/` 下产生 best.pt、四层轨迹和评估报告，在 `results/loop_policy/` 下生成零循环表征。该模式只读 Amazon ZIP，无需转换成官方 pickle。完整训练会覆盖仓库内同名本地结果文件，已有 latest.pt 时会自动续训，请将不同设备的运行放在独立工作目录内。
 
+### 测试时适应和退出策略
+
+在 `study-amazon` 完成后，从同一环境执行以下命令。辅助统计、预测器和逐条决策在本地生成，仓库只提交汇总数据。每次更换数据版本或重新训练主干时应使用独立工作目录，避免沿用上一版的 `results/ttt_study/cache/`。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 bash ttt.sh 42
+# 可选，独立训练另一个随机种子，保持相同验证用户
+CUDA_VISIBLE_DEVICES=0 python train_amazon.py --seed 73 --epochs 2
+CUDA_VISIBLE_DEVICES=0 bash ttt.sh 73
+```
+
+`ttt.sh` 在原始输入上构造 40 万条预测轨迹辅助训练数据。开发时的 seed 42 沿用了早先存好的 MPS 改分轨迹以及 CPU 零层表征，去掉两者不一致的 3 条记录。新的运行统一在同一设备计算这两项，因此预期有小幅差异。脚本先保存策略与参数指纹，再用独立进程评估。运行 seed 42 时还会执行额外的梯度、候选上下文和计时对照。
+
 ## 研究记录
 
 - [两阶段目标与方法](LoopCTR-adaptive-depth.md) 和 [H20 预算估计](LoopCTR-H20.md)
