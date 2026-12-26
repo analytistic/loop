@@ -61,3 +61,7 @@ python -m unittest loop_ttt.test_study -v
 - [测试时适应与退出实测](results/ttt_study/README.md) 和 [实验设计](results/ttt_study/protocol.md)
 
 仓库内的历史指标来自 Apple Silicon 单机。专用 MPS 计时脚本仅用于本机，GPU 请使用上述入口。
+
+## 训练深度和冻结表征的对照
+
+[服务器实验说明](SERVER_TASK.md) 给出完整复现步骤。用 `bash readout.sh smoke` 检查环境，`bash readout.sh first` 训练 0 次和 3 次循环的首组对照，`bash readout.sh all` 补齐两个种子的四种训练深度。所有模型在零循环推理时比较，输出到独立的 `runs/readout/`。该实验不依赖 TTT 脚本。

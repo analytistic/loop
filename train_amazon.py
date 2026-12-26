@@ -69,7 +69,7 @@ def update(model, opt, data, idx, cfg):
     values = []
     for start in range(0,len(idx),MICRO):
         ids = idx[start:start+MICRO]
-        batch = data.batch(ids)
+        batch = data.batch(ids,device=next(model.parameters()).device)
         logits, aux = model(batch, balance_mode=cfg.model.moe_balance_mode)
         bce = torch.stack([F.binary_cross_entropy_with_logits(z, batch['labels']) for z in logits])
         weight = len(ids)/len(idx)
@@ -88,11 +88,11 @@ def update(model, opt, data, idx, cfg):
 @torch.no_grad()
 def validate(model, data, idx, batch_size):
     model.eval()
-    pred = np.empty((len(idx),4), np.float32)
+    pred = np.empty((len(idx),model.loop_count+1), np.float32)
     order = np.argsort(data.lengths[idx], kind='stable')
     for i in range(0,len(idx),batch_size):
         loc = order[i:i+batch_size]
-        batch = data.batch(idx[loc])
+        batch = data.batch(idx[loc],device=next(model.parameters()).device)
         pred[loc] = torch.stack(model.predict_all_loops(batch),1).cpu().numpy()
     if not np.isfinite(pred).all():
         raise FloatingPointError('nonfinite validation logits')
@@ -106,7 +106,7 @@ def save_atomic(obj, path):
     tmp.replace(path)
 
 
-def train(run, epochs, seed=None):
+def train(run, epochs, seed=None, loops=3, save_epochs=False):
     prepare()
     data = Amazon()
     val = np.load(CACHE/'valid_idx.npy')
@@ -114,6 +114,7 @@ def train(run, epochs, seed=None):
     use[val] = False
     fit = np.flatnonzero(use)
     cfg = amazon_config()
+    cfg.model.loop_count=loops
     if seed is not None:
         cfg.seed = seed
     assert cfg.model.moe_balance_mode == 'masked'
@@ -137,7 +138,7 @@ def train(run, epochs, seed=None):
         del state
     info = dict(config=cfg.to_dict(), micro=MICRO, target_epochs=epochs, steps_per_epoch=steps,
                 parameters=sum(p.numel() for p in model.parameters()), sort_within_step=True,
-                data=json.loads((CACHE/'manifest.json').read_text()), validation='AUC at depth 3',
+                data=json.loads((CACHE/'manifest.json').read_text()), validation=f'AUC at depth {loops}',
                 torch=str(torch.__version__),device=DEVICE)
     (run/'config.json').write_text(json.dumps(info,indent=2)+'\n')
     log(run,'start',pid=os.getpid(),epoch=start_epoch,step=done,epochs=epochs,steps=steps,
@@ -162,7 +163,7 @@ def train(run, epochs, seed=None):
                 seconds = (time.perf_counter()-tic)/len(window)
                 log(run,'training',epoch=epoch,step=step,steps=steps,seconds=round(seconds,3),
                     train_minutes_left_in_epoch=round((steps-step)*seconds/60,1),
-                    bce=avg[:4].tolist(),weighted_moe=float(avg[4])*cfg.model.moe_balance_coeff,
+                    bce=avg[:-1].tolist(),weighted_moe=float(avg[-1])*cfg.model.moe_balance_coeff,
                     grad_norm=float(grad),driver_gib=round(device_bytes()/2**30,2))
                 window.clear()
                 tic = time.perf_counter()
@@ -174,10 +175,13 @@ def train(run, epochs, seed=None):
         release_cache()
         pred, auc = validate(model,data,val,tc.test_batch_size)
         np.savez(run/f'valid_epoch{epoch}.npz',index=val,logits=pred,labels=data.x[val,3])
-        if auc[3]>best:
-            best, best_epoch = auc[3],epoch
-            save_atomic(dict(model=model.state_dict(),config=cfg.to_dict(),epoch=epoch,
-                             validation_auc=auc,vocab=VOCAB),run/'best.pt')
+        weights=dict(model=model.state_dict(),config=cfg.to_dict(),epoch=epoch,
+                     validation_auc=auc,vocab=VOCAB)
+        if save_epochs or loops!=3:
+            save_atomic(weights,run/f'epoch{epoch}.pt')
+        if auc[loops]>best:
+            best, best_epoch = auc[loops],epoch
+            save_atomic(weights,run/'best.pt')
         done = 0
         checkpoint(epoch+1,0)
         log(run,'validated',epoch=epoch,auc=auc,best_epoch=best_epoch,best_auc=best)
@@ -188,11 +192,17 @@ def train(run, epochs, seed=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--epochs',type=int,default=2)
+    parser.add_argument('--loops',type=int,choices=range(4),default=3,
+                        help='Training depth. Reduced depths use separate directories under runs/readout/.')
+    parser.add_argument('--readout',action='store_true',
+                        help='Use runs/readout/ for every depth and save fixed-epoch checkpoints.')
     parser.add_argument('--seed',type=int,default=42,help='Model and shuffle seed, preserving the original data split')
     args=parser.parse_args()
     RUN = ROOT / 'results' / f'amazon_masked_seed{args.seed}'
+    if args.readout or args.loops!=3:
+        RUN = ROOT / 'runs' / 'readout' / f'L{args.loops}_seed{args.seed}'
     try:
-        train(RUN,args.epochs,args.seed)
+        train(RUN,args.epochs,args.seed,args.loops,save_epochs=args.readout)
     except Exception as exc:
         RUN.mkdir(parents=True,exist_ok=True)
         log(RUN,'error',reason=repr(exc))
