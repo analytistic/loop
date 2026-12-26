@@ -38,6 +38,6 @@ CUDA_VISIBLE_DEVICES=0 bash gpu.sh study-amazon
 - [两阶段目标与方法](LoopCTR-adaptive-depth.md) 和 [H20 预算估计](LoopCTR-H20.md)
 - [Amazon 单次训练](results/amazon_masked_seed42/report.md) 和 [原始出口路由](results/loop_policy/README.md)
 - [AUC 可换序样本对与信息上界](results/ttt_history/pair_ceiling.md)
-- [测试时适应实验设计](results/ttt_study/protocol.md)
+- [测试时适应与退出实测](results/ttt_study/README.md) 和 [实验设计](results/ttt_study/protocol.md)
 
 仓库内的历史指标来自 Apple Silicon 单机。专用 MPS 计时脚本仅用于本机，GPU 请使用上述入口。

@@ -1,0 +1,42 @@
+{
+  "seed": 42,
+  "method": "em1",
+  "fit_users": 21822,
+  "dev_users": 10912,
+  "rule": "raw logit immediately at first stop",
+  "forecast": "large",
+  "innovation": 0.55,
+  "controls": [
+    "frozen prior",
+    "same history zero EM updates",
+    "wrong history",
+    "weak signal",
+    "direct reference",
+    "matched random",
+    "paired stress",
+    "validation click heads"
+  ],
+  "params": "0efda59671f14885a955f793b7fc4dc45d1d3a748231facaeb406dc80fe80330",
+  "forecaster": "392c5d82f3df8e71c274770d8403f3cf6fa1432daccd8bdeae82d192484bc27f",
+  "checkpoint": "cc93b2fddf9423e96e065746cef473cf2e8b9de53f056528b4612e487dd1b6f5",
+  "sources": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "augment.py": "440f4f2d9650fd6aae159a79e2f59bb5f86a6e8de4d4724febec6ce7cb57ba43",
+    "check_dev.py": "b9439d1541256d080d54851ea2a42a4c6c0311c659c9b976c2cde5537cd08053",
+    "data.py": "e7fced5894dfc173553dd1be37a5b38b354167b22696db2b1b8c2ce0408ec219",
+    "devcore.py": "f2f642bd28ed84a566f4320fd144c9ca31e805c6c5842397c8b29bfe8e60c5d4",
+    "diffusion.py": "5e33519f234cad0f3ccfa02bb29d857ff3df96aae13822bc588f3fd4035e3aff",
+    "experiment.py": "4937cb7526ecb64661c40ab4045d1f4e705c053620cbba475ab59943fad21472",
+    "fast.py": "b7068ccf872e0b947cb91f4e7dadcb1671b467d426c6c26aaca6eccd2033e28b",
+    "field.py": "a612b6069302b3d04d811bf15d1555ecead978b2c10755d84513d85948a8990f",
+    "forecast.py": "be6f18feb112a85f9bb84d4e4be6097af3036792040ecbc2318bf2831d591419",
+    "inner.py": "5aa61cf44ea6f5b51b0e2e297684ef1e7fd8f6ea8da94026d2898ba76955b61a",
+    "inspect_dev.py": "6409c4512403ea4118ad4bdc5e1475d540cf6e105239b57cb940be9c9f5535f7",
+    "memory.py": "906d5a039198cafc24d193099b928ed5fc45a41e57b2e07b198a46ee0ce98121",
+    "mixture.py": "7ba9e0e17e2ea4d593ec54ba7c34c07f05d89f623e2668352c5bc16afcf1486e",
+    "refs.py": "fa96332bc362df0423763cd721d071bb9cf9506645d3a34fdb40b3e3a341921a",
+    "refs_dev.py": "454d5d59f03eff5c38485f77655e1e8b8ae02f3d46cce9e05f13792684506c4b",
+    "season.py": "578f3b295ce1b7f0afeb972c4172ba6671649b276f8ea0380372137ea4f93940",
+    "stop.py": "e91a9e0b6fddf5e0e48b57d7ef34cf124f63b5fb0f740f5abfc4901d00384a74"
+  }
+}
