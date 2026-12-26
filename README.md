@@ -65,3 +65,5 @@ python -m unittest loop_ttt.test_study -v
 ## 训练深度和冻结表征的对照
 
 [服务器实验说明](SERVER_TASK.md) 给出完整复现步骤。用 `bash readout.sh smoke` 检查环境，`bash readout.sh first` 训练 0 次和 3 次循环的首组对照，`bash readout.sh all` 补齐两个种子的四种训练深度。所有模型在零循环推理时比较，输出到独立的 `runs/readout/`。该实验不依赖 TTT 脚本。
+
+[本机 0 次和 3 次训练的对照结果](results/readout/README.md) 包括最后一层重训、不同中间表征、共享预测头与留出记录的实验，以及[既有研究和分析方法](results/readout/method.md)。
