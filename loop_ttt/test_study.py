@@ -4,6 +4,7 @@ import numpy as np
 from loop_ttt.stop import rollout
 from loop_ttt.mixture import adapt_weights
 from loop_ttt.inner import fit_fast
+from loop_ttt.budget import gains,choose,calibrate
 from pair_ceiling import validate_counts
 
 class StudyTests(unittest.TestCase):
@@ -56,5 +57,18 @@ class StudyTests(unittest.TestCase):
 
     def test_rank_counts_and_ties(self):
         validate_counts()
+
+    def test_budget(self):
+        rng=np.random.default_rng(921)
+        z,ref=rng.normal(size=(2,1000))
+        move=rng.normal(size=(1000,3))
+        values=gains(z,ref,move)
+        logr=z[:,None]+np.column_stack([np.zeros(len(z)),move.cumsum(1)])
+        loss=np.logaddexp(0,logr)-logr/(1+np.exp(-ref[:,None]))
+        np.testing.assert_allclose(values,loss[:,:1]-loss,atol=2.e-14)
+        self.assertTrue(np.all(choose(values,.05)<=choose(values,0)))
+        price=calibrate(values,.25)
+        self.assertLessEqual(choose(values,price).mean(),.25)
+        self.assertGreaterEqual(choose(values,price).mean(),.25-3/len(z))
 
 if __name__=='__main__': unittest.main()

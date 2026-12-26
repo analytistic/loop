@@ -50,7 +50,7 @@ def loadmodels(device,seed,variant):
     return m,(net,p['mu'].to(device),p['sd'].to(device),p['ts'].to(device))
 
 @torch.inference_mode()
-def infer(m,b,forecaster,part,direct=False):
+def infer(m,b,forecaster,part,direct=False,price=None):
     net,mu,sd,ts=forecaster
     seq,glob,mask,z,h=inputs(m,b)
     target=.6*z+part
@@ -65,6 +65,27 @@ def infer(m,b,forecaster,part,direct=False):
     L=state.shape[1]
     structure=torch.zeros(L,L,dtype=torch.bool,device=z.device)
     structure[:-3,-3:]=True
+    if price is not None:
+        # One dispatch. Samples with longer scheduled paths come first.
+        moves=delta.cumsum(1)
+        gains=target.sigmoid()[:,None]*moves-torch.log1p(z.sigmoid()[:,None]*torch.expm1(moves))
+        gains-=price*torch.arange(1,4,dtype=z.dtype,device=z.device)
+        depth=torch.cat([torch.zeros_like(z[:,None]),gains],dim=1).argmax(1)
+        host=depth.cpu().numpy()
+        active=np.cumsum(np.bincount(host,minlength=4)[::-1])[2::-1]
+        if not active[0]:return z,depth
+        ids=torch.from_numpy(np.argsort(-host)[:active[0]]).to(z.device)
+        mask=mask.index_select(0,ids)
+        state=state.index_select(0,ids)
+        chunks=[]
+        for j,size in enumerate(active.tolist()):
+            if not size:break
+            state=m.loop_block(state[:size],key_padding_mask=~mask[:size],attn_mask=structure)
+            next_size=int(active[j+1]) if j<2 else 0
+            if size>next_size:chunks.append(state[next_size:])
+        hidden=torch.cat(chunks[::-1],dim=0)
+        new=m._exit_and_predict(hidden,mask,~mask,3)
+        return z.index_copy(0,ids,new),depth
     ids=torch.arange(len(z),device=z.device)
     out=z.clone()
     err=None
@@ -99,7 +120,19 @@ def run(device,seed,variant,batches=26,warmup=5,bs=512):
     decision=np.load(AUX/f'decisions{seed}_{variant}.npz')['em1'][:,0]
     m,forecaster=loadmodels(device,seed,variant)
     order=np.random.default_rng(713).permutation(len(ref))[:batches*bs].reshape(batches,bs)
-    modes=['fixed0','fixed2','fixed3','direct','strict_cached','strict']
+    modes=['fixed0','fixed1','fixed2','fixed3','direct','strict_cached','strict']
+    prices={}
+    deep={}
+    if (AUX/f'plans{seed}.npz').exists():
+        plans=np.load(AUX/f'plans{seed}.npz')
+        grid=np.load(AUX/f'prices{seed}.npz')
+        for budget in (.1,.25,.5,1.):
+            tag=f'plan_{budget}'
+            key=f'em1_3_{budget}'
+            prices[tag]=float(grid[key])
+            deep[tag]=plans[key]
+            modes.append(tag)
+    validation={key:dict(mismatch=0,max_error=0.,loops=0) for key in prices}
     samples={tag:[] for tag in modes+['host_history_ms']}
     errors=[];loops=[];mismatch=0
     for j,ix in enumerate(order):
@@ -122,7 +155,7 @@ def run(device,seed,variant,batches=26,warmup=5,bs=512):
                 finally:m.loop_count=prev
             else:
                 delta=cached if tag=='strict_cached' else torch.from_numpy(history_term(x,ix)).to(device)
-                result,d=infer(m,batch,forecaster,delta,tag=='direct')
+                result,d=infer(m,batch,forecaster,delta,tag=='direct',prices.get(tag))
             sync()
             elapsed=1000*(time.perf_counter()-start)
             if j>=warmup:samples[tag].append(elapsed)
@@ -133,9 +166,16 @@ def run(device,seed,variant,batches=26,warmup=5,bs=512):
                 loops.append(dp.mean())
             if tag=='direct':
                 np.testing.assert_allclose(result.cpu().numpy(),ref[ix],atol=.025,rtol=.01)
+            if tag in validation:
+                v=validation[tag]
+                dp=d.cpu().numpy()
+                v['mismatch']+=int((dp!=deep[tag][ix]).sum())
+                v['max_error']=max(v['max_error'],float(np.abs(result.cpu().numpy()-x['z'][ix,dp]).max()))
+                v['loops']+=int(dp.sum())
+    for v in validation.values():v['loops']/=int(order.size)
     report=dict(device=device,seed=seed,batches=batches,warmup=warmup,batch_size=bs,rows=int(order.size),
                 depth_mismatches=mismatch,max_error_at_selected_depth=float(max(errors)),
-                mean_loops=float(np.mean(loops)),ms={key:dict(mean=float(np.mean(v)),median=float(np.median(v)),
+                mean_loops=float(np.mean(loops)),plan_checks=validation,ms={key:dict(mean=float(np.mean(v)),median=float(np.median(v)),
                 p95=float(np.percentile(v,95)),values=v) for key,v in samples.items()})
     (OUT/f'timing_{device}{seed}.json').write_text(json.dumps(report,indent=2)+'\n')
     print('mismatch',mismatch,'max error',max(errors),'mean loops',report['mean_loops'])
