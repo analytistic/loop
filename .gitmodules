@@ -1,3 +1,6 @@
 [submodule "LoopCTR"]
 	path = LoopCTR
 	url = https://github.com/TangJiakai/LoopCTR.git
+[submodule "LoopRec"]
+	path = LoopRec
+	url = https://github.com/Elpmis117/LoopRec.git
