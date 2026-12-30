@@ -70,3 +70,17 @@ def test_frozen_route_and_learning():
     assert not out['looprec_output'].in_warmup
     assert any(p.grad is not None and p.grad.abs().max()>0 for p in other.looprec_wrapper.router.parameters())
     assert all(torch.isfinite(p.grad).all() for p in other.parameters() if p.grad is not None)
+
+
+def test_checkpoint_after_warmup(tmp_path):
+    import numpy as np
+    from train_looprec import optimizer_state, load_progress
+    optimizer = torch.optim.Adam([torch.nn.Parameter(torch.ones(1))])
+    optimizer.param_groups[0]['lr'] = np.float64(0.00093)
+    path = tmp_path / 'last.pt'
+    torch.save(optimizer.state_dict(), path)
+    assert load_progress(path)['param_groups'][0]['lr'] == 0.00093
+    torch.save(optimizer_state(optimizer), path)
+    state = torch.load(path, map_location='cpu', weights_only=True)
+    assert type(state['param_groups'][0]['lr']) is float
+    assert state['param_groups'][0]['lr'] == 0.00093

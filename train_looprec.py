@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import time
+import numpy as np
 import torch
 from looprec_mps import ROOT, REPO, BaseReader, BaseRunner, ITEM_ID, config, build
 
@@ -28,6 +29,23 @@ def write_atomic(path, value):
 
 def emit(event, **kw):
     print(json.dumps(dict(event=event, **kw), allow_nan=False), flush=True)
+
+
+def optimizer_state(optimizer):
+    state = optimizer.state_dict()
+    # The upstream cosine scheduler returns numpy.float64. Save the same
+    # learning rate as a Python float so weights_only accepts this checkpoint.
+    for group in state['param_groups']:
+        group['lr'] = float(group['lr'])
+    return state
+
+
+def load_progress(path):
+    # Older local runs used numpy's scalar learning rates. Keep weights-only
+    # loading, permitting just that scalar representation for backward compatibility.
+    from numpy.core.multiarray import scalar
+    with torch.serialization.safe_globals([scalar, np.dtype, type(np.dtype('float64'))]):
+        return torch.load(path, map_location='cpu', weights_only=True)
 
 
 def rng(device, restore=None):
@@ -76,7 +94,7 @@ def run_one(args, corpus, fingerprints, arm, seed, folder):
     done = False
     best_epoch = 0
     if progress.exists():
-        state = torch.load(progress, map_location='cpu', weights_only=True)
+        state = load_progress(progress)
         if state['config'] != signature:
             raise ValueError(f'Incompatible checkpoint in {folder}')
         model.load_state_dict(state['weights'])
@@ -128,7 +146,7 @@ def run_one(args, corpus, fingerprints, arm, seed, folder):
             write_atomic(folder / 'best.pt', model.state_dict())
         done = epoch == cfg.epoch or runner.eval_termination(curve)
         write_atomic(progress,dict(config=signature, weights=model.state_dict(),
-                                  optimizer=model.optimizer.state_dict(), step=runner.current_step,
+                                  optimizer=optimizer_state(model.optimizer), step=runner.current_step,
                                   rows=rows, best_epoch=best_epoch, done=done, rng=rng(args.device)))
         write_atomic(folder / 'history.json', rows)
         emit('epoch', arm=arm, seed=seed, best_epoch=best_epoch, **row)
