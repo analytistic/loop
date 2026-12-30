@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import torch
 
 from looprec_mps import build, config, ITEM_ID, ITEM_SEQ, ITEM_SEQ_LEN
-from looprec_memory import paired_logits, override
+from looprec_memory import paired_logits, override, single_pass_logits
 
 torch.set_num_threads(2)
 
@@ -59,7 +59,8 @@ def force(h, layer_idx, active_mask):
 def test_frozen_route_and_learning():
     m=model('adaptive').eval()
     with override(m.looprec_wrapper.router,'compute_exit_logits',force):
-        normal, visible, exposed, depth=paired_logits(m,toy())
+        normal, visible, exposed, depth, counts=paired_logits(m,toy())
+        assert int(counts.sum()) == int(toy()[ITEM_SEQ_LEN].sum())
         assert exposed.tolist()==[True,True,False]
         assert depth.tolist()==[3,3,3]
         assert (normal[0]-visible[0]).abs().max()>1e-6
@@ -70,6 +71,24 @@ def test_frozen_route_and_learning():
     assert not out['looprec_output'].in_warmup
     assert any(p.grad is not None and p.grad.abs().max()>0 for p in other.looprec_wrapper.router.parameters())
     assert all(torch.isfinite(p.grad).all() for p in other.parameters() if p.grad is not None)
+
+
+def test_single_pass_preserves_first_gate():
+    m = model('adaptive').eval()
+    w = m.looprec_wrapper
+    def exit_all(h, layer_idx, active_mask):
+        assert layer_idx == 0
+        return torch.zeros((*h.shape[:2], 2), device=h.device)
+
+    with override(w.router, 'compute_exit_logits', exit_all):
+        base = m(toy(), stage='infer')
+        assert base['looprec_output'].routing_indices.max() == 0
+        gated, unit = single_pass_logits(m, toy())
+        torch.testing.assert_close(base['prediction'], gated)
+        assert (unit - gated).abs().max() > 1e-5
+    assert w.num_recursion == 3
+    with override(w.router, 'compute_exit_logits', force):
+        assert m(toy(), stage='infer')['looprec_output'].routing_indices.max() == 2
 
 
 def test_checkpoint_after_warmup(tmp_path):

@@ -73,4 +73,25 @@ def paired_logits(model, batch):
     # At least one earlier position has exited before the final query.
     depths = a.routing_indices + 1
     exposed = ((depths[:, :-1] < depths[:, -1:]) & a.valid_mask[:, :-1]).any(1)
-    return base['prediction'], alt['prediction'], exposed, depths[:, -1]
+    return base['prediction'], alt['prediction'], exposed, depths[:, -1], a.depth_counts
+
+
+@torch.no_grad()
+def single_pass_logits(model, batch):
+    """Evaluate one recursion with the learned first gate or with unit weight."""
+    assert not model.training
+    w = model.looprec_wrapper
+    apply_exit = w._apply_exit_output
+
+    def gated_exit(final_h, processed_h, weights, h_input, exiting):
+        logits = w.router.compute_exit_logits(processed_h, layer_idx=0, active_mask=exiting)
+        prob = torch.softmax(logits / w.router_temp, -1)[..., 0]
+        apply_exit(final_h, processed_h, prob, h_input, exiting)
+
+    # Upstream's R=1 path uses x + h1. Change only the multiplier of h1
+    # for the gated version, including positions that would have continued.
+    with override(w, 'num_recursion', 1):
+        unit = model(batch, stage='infer')['prediction']
+        with override(w, '_apply_exit_output', gated_exit):
+            gated = model(batch, stage='infer')['prediction']
+    return gated, unit

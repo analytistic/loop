@@ -31,7 +31,12 @@ bash run_looprec.sh report
 - **memory** keeps the same trainable parameters and the same warmup and routing objective. The last recursive state of each exited token remains visible to later causal queries. Each sublayer block restores inactive positions before the next layer. The state is frozen across depth but remains differentiable as context. This version uses dense attention. It measures ranking quality and is not an efficiency comparison.
 - **replay** reuses the best adaptive checkpoint, caching router logits and replaying them exactly, including readout weights, on the same test rows with changed visibility. It requires no training. The recorded coverage counts rows where an earlier position exited before the final query. A low count limits what the intervention can detect. Dense and packed implementations can differ numerically.
 
-The most informative paired comparison is memory minus adaptive. Replay helps distinguish changes in the use of history from adaptation during training. The fixed comparison also changes architectural details such as layer normalization and readout, so it cannot isolate the effect of the router by itself.
+Two more evaluations reuse the adaptive checkpoint without retraining. The upstream router scales the residual even when a token exits immediately. In the formulas below, x is the input to the shared block, h1 is its first output, and p1 is the first exit probability.
+
+- **first_gate** stops all positions after one block and uses LayerNorm(x + p1 h1). The report checks that logits match the original on rows where the final query already exited at one. Adaptive minus first_gate measures the effect of allowing continuation, including the deeper exit weight.
+- **first_unit** uses the upstream one-pass path LayerNorm(x + h1). First_gate minus first_unit measures the effect of scaling the first output. Both comparisons concern inference with the same weights. Neither tests how training with one pass would change them.
+
+The main paired comparison is memory minus adaptive. Replay helps distinguish changes in the use of history from adaptation during training. The fixed comparison also changes architectural details such as layer normalization and readout, so it cannot isolate the effect of the router by itself.
 
 ## Outputs
 
@@ -39,6 +44,6 @@ Training uses Adam, up to 100 epochs with early stopping on validation NDCG@20, 
 
 - Software/seedN/ARM/result.json contains the selected epoch and full test metrics. history.json contains the learning curve. best.pt and last.pt stay local.
 - Software/summary.csv gives the per-seed results. Software/paired.json gives unrounded test means, per-seed differences, coverage and paired 95% intervals. Intervals resample test users 2,000 times, keeping all rows and all seeds together. They do not represent uncertainty over retraining.
-- Report per-seed and mean NDCG@20 and MRR@20, the paired differences, and how many test rows were exposed in replay. Keep weights, raw examples and per-row predictions on the machine.
+- Report per-seed and mean NDCG@20 and MRR@20, the paired differences, and how many test rows were exposed in replay. Coverage includes depths of the final query and of all non-padding positions, plus counts of improved, worsened and unchanged NDCG@20 rows. An unchanged score can also mean both ranks missed the top 20. Keep weights, raw examples and per-row predictions on the machine.
 
 For an MPS run, set DEVICE=mps. Use ARMS="adaptive fixed sasrec" and SEEDS=42 for just the three baseline models.
