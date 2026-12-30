@@ -2,6 +2,8 @@
 
 围绕 [LoopCTR](https://arxiv.org/abs/2604.19550) 研究单条 CTR 样本在 0、1、2、3 次循环中何时退出。官方代码作为 Git 子模块固定在 [be32b9a](https://github.com/TangJiakai/LoopCTR/tree/be32b9a7aacc05b9a92281d0ee3d911673081776)。本仓库提供数据转换、训练入口和本地分析脚本。数据、权重、逐样本预测文件均不上传。
 
+本分支的 12 组 Amazon 全量训练见 [参数共享与出口监督实验](CTR12.md)，入口为 `bash run_ctr12.sh`。
+
 ## 在 GPU 服务器上开始
 
 使用 Python 3.11 或更高版本、Git、Bash、curl，并先安装适合本机驱动的 CUDA 版 PyTorch。以下命令在仓库根目录执行。普通 clone 后也能通过第一条命令补齐子模块。

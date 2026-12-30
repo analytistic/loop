@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# One process, first visible CUDA device. Do not change the scheduler's GPU mask.
+set -euo pipefail
+cd "$(dirname "$0")"
+mode="${1:-run}"
+case "$mode" in
+    check|prepare|smoke|run|report) ;;
+    *) echo "Usage: bash run_ctr12.sh [check|prepare|smoke|run|report]" >&2; exit 2 ;;
+esac
+rev=be32b9a7aacc05b9a92281d0ee3d911673081776
+if [[ ! -f LoopCTR/code/src/models/loopctr.py ]]; then
+    git submodule update --init --depth 1 -- LoopCTR
+fi
+[[ "$(git -C LoopCTR rev-parse HEAD)" == "$rev" ]] || { echo "Wrong LoopCTR commit" >&2; exit 1; }
+git -C LoopCTR diff --quiet HEAD -- code || { echo "Local modifications to LoopCTR/code" >&2; exit 1; }
+if [[ -z "${PYTHON:-}" ]]; then
+    for candidate in "$PWD/.venv/bin/python" "$PWD/../loop/.venv/bin/python" python3; do
+        if "$candidate" -c 'import sys,torch; assert sys.version_info>=(3,11)' 2>/dev/null; then
+            PYTHON="$candidate"
+            break
+        fi
+    done
+fi
+: "${PYTHON:?Set PYTHON to the absolute path of a Python 3.11+ interpreter with PyTorch}"
+export PYTHON
+"$PYTHON" - "$mode" <<'PY'
+import sys, torch
+if sys.version_info < (3,11):
+    sys.exit('Python 3.11+ required')
+print('Python',sys.version.split()[0],'PyTorch',torch.__version__)
+if sys.argv[1]=='run':
+    if not torch.cuda.is_available():
+        sys.exit('No CUDA device visible. Check the job allocation and PYTHON.')
+    print('GPU',torch.cuda.get_device_name(0))
+PY
+if ! "$PYTHON" -c 'import numpy,scipy,ruamel.yaml,h5py' 2>/dev/null; then
+    "$PYTHON" -m pip install 'numpy>=1.24' 'scipy>=1.10' 'ruamel.yaml>=0.17' 'h5py>=3.9'
+fi
+if [[ "$mode" == check || "$mode" == smoke || "$mode" == run ]]; then
+    "$PYTHON" -m unittest -v loop_ttt.test_stackctr loop_ttt.test_ctr12
+fi
+if [[ "$mode" == check ]]; then exit 0; fi
+cache="${CTR_CACHE:-$HOME/loop_cache/ctr12_amazon}"
+out="${CTR_OUT:-$PWD/runs/ctr12}"
+archive=AmazonElectronics_x1.zip
+if [[ ! -f "$cache/manifest.json" && ! -e "data/$archive" && -f "../loop/data/$archive" ]]; then
+    cp -n "../loop/data/$archive" "data/$archive"
+fi
+args=(--cache "$cache" --out "$out")
+if [[ "$mode" == run ]]; then
+    "$PYTHON" -u -m loop_ttt.ctr12 smoke "${args[@]}"
+fi
+exec "$PYTHON" -u -m loop_ttt.ctr12 "$mode" "${args[@]}"

@@ -25,7 +25,7 @@ def accelerator():
     return 'cpu'
 
 
-def prepare():
+def prepare(*, full_train=False):
     if (CACHE / 'manifest.json').exists():
         return
     CACHE.mkdir(exist_ok=True)
@@ -55,7 +55,9 @@ def prepare():
             h.flush()
             del h
             np.save(CACHE / f'{split}_features.npy', x)
-            if split == 'train':
+            if split == 'train' and full_train:
+                meta.update(fit_rows=n, valid_rows=0)
+            elif split == 'train':
                 uid, lengths = x[:,0], x[:,4]
                 longest = np.zeros(192404, np.int32)
                 np.maximum.at(longest, uid, lengths)

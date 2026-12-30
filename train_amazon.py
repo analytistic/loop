@@ -62,7 +62,7 @@ def new_model(cfg):
     return build_model('loopctr',fc,cfg.model).to(DEVICE)
 
 
-def update(model, opt, data, idx, cfg):
+def update(model, opt, data, idx, cfg, *, final_only=False):
     model.train()
     opt.zero_grad(set_to_none=True)
     idx = idx[np.argsort(data.lengths[idx], kind='stable')]
@@ -71,9 +71,17 @@ def update(model, opt, data, idx, cfg):
         ids = idx[start:start+MICRO]
         batch = data.batch(ids,device=next(model.parameters()).device)
         logits, aux = model(batch, balance_mode=cfg.model.moe_balance_mode)
-        bce = torch.stack([F.binary_cross_entropy_with_logits(z, batch['labels']) for z in logits])
+        # Both objectives use exactly the same forward calls and router statistics.
+        if final_only:
+            task = F.binary_cross_entropy_with_logits(logits[-1], batch['labels'])
+            with torch.no_grad():
+                early = [F.binary_cross_entropy_with_logits(z, batch['labels']) for z in logits[:-1]]
+                bce = torch.stack(early + [task.detach()])
+        else:
+            bce = torch.stack([F.binary_cross_entropy_with_logits(z, batch['labels']) for z in logits])
+            task = bce.mean()
         weight = len(ids)/len(idx)
-        loss = bce.mean()+cfg.model.moe_balance_coeff*aux
+        loss = task+cfg.model.moe_balance_coeff*aux
         (weight*loss).backward()
         values.append(torch.cat([bce.detach(),aux.detach().view(1)])*weight)
         del loss, logits, aux, bce, batch
