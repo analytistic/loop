@@ -140,8 +140,10 @@ def prepare(name):
         fit = np.flatnonzero(mask)
         assert (len(fit),len(val),len(test.y)) == (2539380,69384,384806)
         return DatasetFeatureConfig.from_dataset(name,VOCAB), train,test,fit,val,meta
-    src = am.DATA/'processed'/name
+    src = Path(os.environ.get('CTR54_PROCESSED', am.DATA/'processed'))/name
     if not all((src/f).exists() for f in ('manifest.json','vocab.pkl','train.pkl','test.pkl')):
+        if os.environ.get('CTR54_PROCESSED'):
+            raise ValueError(f'Incomplete processed input at {src}')
         fetch('--prepare')
     meta = read(src/'manifest.json')
     assert meta['version']==1 and meta['limit']==0

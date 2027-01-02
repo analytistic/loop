@@ -144,7 +144,7 @@ def train(folder, model, data, cfg, record):
                        steps=steps, sec_per_step=round((time.monotonic()-timer)/(step-mark), 4),
                        bce=values[:4].tolist(), grad_norm=norm, reserved_bytes=tr.device_bytes())
                 timer, mark = time.monotonic(), step
-            if step < steps and (step % 250 == 0 or record['smoke']):
+            if step < steps and (step % record.get('checkpoint_interval', 250) == 0 or record['smoke']):
                 checkpoint(epoch, step)
         if {int(g['step'].item()) for g in optimizer.state.values()} != {epoch*steps}:
             raise RuntimeError('Unexpected optimizer step count')

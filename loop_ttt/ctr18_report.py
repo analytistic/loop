@@ -15,6 +15,8 @@ PAIRS += [('uu_multi','su_multi'), ('uu_multi','read_multi'), ('dual_multi','rea
 def measures(panel, scores):
     if scores.shape != (panel.info['rows'], 4) or not np.isfinite(scores).all():
         raise ValueError('Invalid test matrix')
+    if hasattr(panel, 'pair_loss'):
+        return {col: panel.with_pairs(z) for col, z in zip(EXITS, scores.T, strict=True)}
     if not np.all((panel.npos == 1) & (panel.nneg == 1)):
         raise ValueError('Expected exactly one positive and one negative per test user')
     result = {}
@@ -38,7 +40,20 @@ def paired(a, b):
     return row
 
 
-def differences(folder, available, panel, refresh):
+def saved_measures(folder, epoch, panel):
+    # Large test sets save each per-user influence once for all seed-matched comparisons.
+    path = folder/f'influence{epoch}.npy'
+    if not path.exists():
+        return measures(panel, np.load(folder/f'test{epoch}.npy', mmap_mode='r'))
+    influence = np.load(path, mmap_mode='r')
+    if influence.shape != (4, len(METRICS), panel.info['users']):
+        raise ValueError(f'Invalid per-user matrix {path}')
+    scores = read(folder/'result.json')['epochs'][epoch-1]['scores']
+    return {key: (scores[key], dict(zip(METRICS, arr, strict=True)))
+            for key, arr in zip(EXITS, influence, strict=True)}
+
+
+def differences(folder, available, panel, refresh, epochs):
     path = folder/'paired.json'
     pairs = [(a,b) for a,b in PAIRS if a in available and b in available]
     if not pairs:
@@ -48,8 +63,8 @@ def differences(folder, available, panel, refresh):
     if missing:
         for a,b in missing:
             previous[a+'-'+b] = []
-        for epoch in (1,2):
-            by_arm = {arm: measures(panel, np.load(folder/arm/f'test{epoch}.npy', mmap_mode='r'))
+        for epoch in range(1, epochs+1):
+            by_arm = {arm: saved_measures(folder/arm, epoch, panel)
                       for arm in {arm for pair in missing for arm in pair}}
             for a,b in missing:
                 label = a+'-'+b
@@ -60,7 +75,8 @@ def differences(folder, available, panel, refresh):
     return [row for a,b in pairs for row in previous[a+'-'+b]]
 
 
-def report(root, seeds, panel, refresh=False):
+def report(root, seeds, panel, refresh=False, *, dataset='Amazon Electronics', epochs=2):
+    root.mkdir(parents=True, exist_ok=True)
     metrics, deltas, done, todo = [], [], [], []
     groups = defaultdict(list)
     for seed in seeds:
@@ -74,6 +90,8 @@ def report(root, seeds, panel, refresh=False):
             data = read(path)
             if (data['seed'],data['arm'],data['test']) != (seed,arm,panel.info):
                 raise ValueError(f'Incompatible result {path}')
+            if len(data['epochs']) != epochs:
+                raise ValueError(f'Wrong epoch count in {path}')
             done.append(f'{seed}/{arm}')
             available.append(arm)
             for e, row in enumerate(data['epochs'],1):
@@ -84,9 +102,9 @@ def report(root, seeds, panel, refresh=False):
                                         train_bce=t['train_bce'][d], train_task=t['task_bce'],
                                         train_moe=t['weighted_moe'], train_total=t['task_bce']+t['weighted_moe'],
                                         params=data['params'], reused=data['reused'],
-                                        ms256=data['ms256'] if (e,d)==(2,3) else ''))
+                                        ms256=data['ms256'] if (e,d)==(epochs,3) else ''))
                     groups['score',e,arm,target].append(scores)
-        for row in differences(folder, available, panel, refresh):
+        for row in differences(folder, available, panel, refresh, epochs):
             deltas.append(dict(seed=seed, **row))
             groups['delta',row['epoch'],row['comparison'],row['target']].append(row)
     means = []
@@ -101,25 +119,25 @@ def report(root, seeds, panel, refresh=False):
     save_table(root/'metrics.csv', metrics)
     save_table(root/'contrasts.csv', deltas)
     save_table(root/'means.csv', means)
-    lines = [f'# Amazon Electronics · {len(done)}/{len(done)+len(todo)}', '',
-             'Epoch 2. Train BCE is the exposure-weighted average for that exit. '
-             'Test pair loss uses one positive and one negative per user.', '',
+    lines = [f'# {dataset} · {len(done)}/{len(done)+len(todo)}', '',
+             f'Epoch {epochs}. Train BCE is the exposure-weighted average for that exit. '
+             'Pair loss averages positive-negative pairs per user, weighted by eligible exposures.', '',
              '| Seed | Arm | Exit | Train BCE | Test BCE | AUC | GAUC | Pair loss | ms/256 |',
              '|---:|---|---|---:|---:|---:|---:|---:|---:|']
     for r in metrics:
-        if r['epoch'] == 2:
+        if r['epoch'] == epochs:
             lines.append('| {seed} | {arm} | {target} | {train_bce:.6f} | {bce:.6f} | '
                          '{auc:.6f} | {gauc:.6f} | {pair:.6f} | {ms256} |'.format(**r))
-    lines.extend(['', '## Paired differences at exit 3, epoch 2', '',
+    lines.extend(['', f'## Paired differences at exit 3, epoch {epochs}', '',
                   '| First minus second | Seeds | AUC | GAUC | BCE | Pair loss |',
                   '|---|---:|---:|---:|---:|---:|'])
     for r in means:
-        if (r['kind'],r['epoch'],r['target']) == ('delta',2,'exit3'):
+        if (r['kind'],r['epoch'],r['target']) == ('delta',epochs,'exit3'):
             lines.append('| {name} | {n} | {auc:+.6f} | {gauc:+.6f} | {bce:+.6f} | {pair:+.6f} |'.format(**r))
     (root/'summary.tmp').write_text('\n'.join(lines)+'\n')
     (root/'summary.tmp').replace(root/'summary.md')
     status = dict(complete=done,remaining=todo,metrics=len(metrics),contrasts=len(deltas))
-    if not todo and len(deltas) != len(seeds)*len(PAIRS)*8:
+    if not todo and len(deltas) != len(seeds)*len(PAIRS)*4*epochs:
         raise RuntimeError('Missing paired comparisons')
     dump(root/'progress.json',status)
     print('CTR18_PROGRESS', len(done), '/', len(done)+len(todo), flush=True)

@@ -27,10 +27,18 @@ def settings(arm, seed, smoke, rows):
     return cfg, r
 
 
-def build(cfg, arm):
-    if arm in CONTROLS:
-        return c.make_model(cfg, arm)
-    base = c.make_model(cfg, 'loop_multi')
+def build(cfg, arm, fc=None):
+    if fc is None:
+        if arm in CONTROLS:
+            return c.make_model(cfg, arm)
+        base = c.make_model(cfg, 'loop_multi')
+    else:
+        c.tr.set_seed(cfg.seed, cfg.deterministic)
+        base = (c.StackCTR(cfg, fc) if arm == 'stack_multi' else
+                c.tr.build_model('loopctr', fc, cfg.model)).to(c.tr.DEVICE)
+        c.tr.set_seed(cfg.seed + 100000, cfg.deterministic)
+        if arm in CONTROLS:
+            return base
     if arm == 'uu_multi':
         return UULoop(base)
     if arm in ('su_multi', 'read_multi'):

@@ -1,0 +1,38 @@
+{
+  "amazon": {
+    "train": {
+      "rows": 2608764,
+      "positive": 1304382,
+      "hash": "ae0b3489024c8a6bb86a2ba475fe8211f0b91fc9cf765d4d1ab7366327b0c597"
+    },
+    "test": {
+      "rows": 384806,
+      "positive": 192403,
+      "hash": "cbe09994db17d56a07b3c4f603a6554d9ba7240ddd31cb7a789a8e8388f296a3"
+    }
+  },
+  "taobaoads": {
+    "train": {
+      "rows": 21929911,
+      "positive": 1129076,
+      "hash": "9ea11e3e00188d754145d0b9f77cc2e3928163c8508679067d2788bc98aff563"
+    },
+    "test": {
+      "rows": 3099515,
+      "positive": 155437,
+      "hash": "3a5a303fec0e0e49600728be64e555f3a8a65d405dff8abe5b95ee9f6c8b9d65"
+    }
+  },
+  "kuaivideo": {
+    "train": {
+      "rows": 10931092,
+      "positive": 2249965,
+      "hash": "8cc39d672a59d6ae96961971dfd132031005f555daad562642d95bcd7df2865f"
+    },
+    "test": {
+      "rows": 2730291,
+      "positive": 528180,
+      "hash": "be04d462b305438a8433253da5f7c5c0e7c1c08129bf694245973dff2fb3f555"
+    }
+  }
+}

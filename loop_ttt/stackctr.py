@@ -9,11 +9,12 @@ from src.models.loopctr import LoopCTR, LoopTransformerBlock, _RouterBalance
 class StackCTR(LoopCTR):
     """One Entry, three independently parameterized blocks and one shared Exit."""
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, fc=None):
         m = cfg.model
         if m.loop_count != 3 or m.moe_balance_mode not in ('masked', 'paper'):
             raise ValueError('StackCTR requires L=3 and a known router loss')
-        fc = DatasetFeatureConfig.from_dataset('amazon', VOCAB)
+        if fc is None:
+            fc = DatasetFeatureConfig.from_dataset('amazon', VOCAB)
         shared_args = dict(n_heads=m.n_heads, d_ff=m.d_ff, d_attn=m.d_attn,
                            num_experts=m.num_experts, top_k=m.top_k,
                            n_streams=m.n_streams, dropout=m.dropout)
