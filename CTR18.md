@@ -2,6 +2,22 @@
 
 主比较是同一随机种子下 uu_multi 减 loop_multi，固定第二轮末的第 3 个出口。第 1 个出口用于检查一次推理的效果。四个出口均保留，出口 0 只经过 Entry 和 Exit。第一轮的分数只用于观察训练过程。
 
+## 8 张 CUDA 卡并行运行
+
+从之前 loop-ctr12 目录的上一级开始。确认 8 张已分配的卡空闲。调度器保留外部可见卡列表，每个训练子进程仅可见其中一张。每组各自训练，不跨卡同步梯度，单组有效批次仍为 2,048。
+
+```bash
+git clone --single-branch -b experiment/ctr-interactions https://github.com/analytistic/loop.git loop-ctr18
+cd loop-ctr18
+export CTR18_GPUS=8
+setsid nohup bash run_ctr18.sh >>ctr18.log 2>&1 </dev/null &
+echo $! > ctr18.pid
+```
+
+如果之前已克隆，先检查分支、未提交内容和占卡进程，在干净的实验分支执行 git pull --ff-only。不要与已经运行的单卡任务重复启动。输出目录锁阻止并发写入。单卡任务若已退出，可以用同一输出目录在多卡恢复。CTR18_GPUS 默认是 1，配置为 8 时需要至少 8 张可见 GPU。保留原调度器给定的可见卡顺序，不手工改成物理编号 0 至 7。
+
+队列优先启动三个种子的 uu_multi 和 loop_multi。每个空闲进程槽分配下一组任务。单组日志在 full/seed编号/组名/worker.log，主日志的 CTR18_DONE 表示一组完成，CTR18_FAILED 标出失败目录。单组失败时继续其余组，最后以非零状态退出。只有主进程写汇总，重新执行相同命令会跳过已完成的组并恢复未完成组。并行时延为训练并发环境下测得，不同卡的负载可能影响时延。
+
 ## 在单张 CUDA 卡上运行
 
 从之前 loop-ctr12 工作目录的上一级开始。使用调度器分配的可见设备，不改 CUDA_VISIBLE_DEVICES。

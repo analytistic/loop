@@ -1,6 +1,7 @@
 """Six interaction-sharing models, three seeds, two fixed epochs of Amazon Electronics."""
 import argparse
 import gc
+import os
 from pathlib import Path
 import time
 
@@ -160,14 +161,23 @@ def main():
     p.add_argument('--cache', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--controls', type=Path, help='Optional previous CTR12 full directory')
+    p.add_argument('--workers', type=int, default=1, help='Independent single-device jobs')
+    p.add_argument('--child', nargs=2, help=argparse.SUPPRESS)
     args = p.parse_args()
-    torch.set_num_threads(4)
+    if args.workers < 1:
+        p.error('workers must be positive')
+    torch.set_num_threads(2 if args.child else 4)
     smoke = args.mode == 'smoke'
     if smoke and c.tr.DEVICE != 'cuda':
         c.tr.DEVICE = 'cpu'
     if args.mode == 'run' and c.tr.DEVICE != 'cuda':
         p.error('Full run requires one visible CUDA device')
-    train, test = c.prepare(args.cache)
+    if args.child:
+        # The parent verified all four array hashes before starting workers.
+        c.am.CACHE = args.cache
+        train, test = c.am.Amazon('train'), c.am.Amazon('test')
+    else:
+        train, test = c.prepare(args.cache)
     if args.mode == 'prepare':
         return
     ids = c.ids_for_test(test, smoke)
@@ -177,6 +187,23 @@ def main():
         raise ValueError('Unexpected test split')
     root = args.out/('smoke' if smoke else 'full')
     seeds = SEEDS[:1] if smoke else SEEDS
+    if args.child:
+        seed, arm = int(args.child[0]), args.child[1]
+        if seed not in seeds or arm not in ARMS or args.mode not in ('run','smoke'):
+            p.error('Invalid worker job')
+        if c.tr.DEVICE == 'cuda' and torch.cuda.device_count() != 1:
+            p.error('Expected exactly one visible GPU in a child process')
+        with c.exclusive(root/f'seed{seed}'/arm):
+            job(root, arm, seed, smoke, train, test, ids, panel, args.controls)
+        return
+    if args.workers > 1 and args.mode in ('smoke', 'run'):
+        from loop_ttt.ctr18_parallel import slots, run
+        if smoke and c.tr.DEVICE == 'cpu':
+            devices = [None]*min(2, args.workers)
+        else:
+            devices = slots(torch.cuda.device_count(), args.workers, os.getenv('CUDA_VISIBLE_DEVICES'))
+        run(root, args, seeds, panel, devices)
+        return
     with c.exclusive(root):
         if args.mode == 'report':
             report(root, seeds, panel, refresh=True)

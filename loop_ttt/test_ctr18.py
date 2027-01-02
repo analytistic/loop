@@ -1,4 +1,7 @@
 """Check tied-limit equivalence and the location of each private attention edge."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -8,6 +11,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from loop_ttt import ctr18 as study
+from loop_ttt import ctr18_parallel as pool
 from loop_ttt.ctr18_report import measures, paired, PAIRS
 from loop_ttt.role_metrics import Panel
 from loop_ttt import test_stackctr
@@ -125,3 +129,31 @@ class CTR18Test(TestCase):
         self.assertAlmostEqual(a[0]['pair'], np.logaddexp(0.,[-1.,-2.]).mean())
         self.assertAlmostEqual(paired(a,b)['pair'], -1.5)
         self.assertEqual(paired(a,b)['gauc'], 1.)
+
+    def test_visible_devices_and_scheduler(self):
+        devices = pool.slots(8, 8, '7,5,3,1,6,4,2,0')
+        self.assertEqual(devices, list('75316420'))
+        self.assertEqual(pool.slots(2, 2, 'GPU-first,GPU-second'), ['GPU-first','GPU-second'])
+        self.assertEqual(pool.slots(8, 3, None), ['0','1','2'])
+        for n, mask in [(1,None), (8,'0,0,2,3,4,5,6,7'), (8,'0')]:
+            with self.assertRaises(ValueError):
+                pool.slots(n, 8, mask)
+        calls = []
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue = pool.schedule(root, study.SEEDS)
+            self.assertEqual(len(set(queue)), 18)
+            self.assertEqual(queue[:3], [(seed, 'uu_multi') for seed in study.SEEDS])
+            def fake_launch(root, args, task, device, lock):
+                calls.append((task, device))
+                out = root/f'seed{task[0]}'/task[1]/'result.json'
+                study.c.dump(out, dict(reused=False,epochs=[{},dict(scores=dict(exit3={}))]))
+                return SimpleNamespace(returncode=0, poll=lambda: 0)
+            with patch.object(pool, 'launch', fake_launch), patch.object(pool, 'report',
+                    return_value=dict(remaining=[],metrics=144)), patch('builtins.print'):
+                pool.run(root, SimpleNamespace(mode='run'), study.SEEDS, None, devices)
+            self.assertEqual([task for task,gpu in calls],queue)
+            self.assertEqual([gpu for task,gpu in calls],devices*2+devices[:2])
+            self.assertEqual(pool.schedule(root, study.SEEDS), [])
+            with study.c.exclusive(root), self.assertRaises(SystemExit):
+                pool.run(root, SimpleNamespace(mode='run'), study.SEEDS, None, devices)
